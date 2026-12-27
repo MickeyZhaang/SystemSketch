@@ -1,0 +1,38 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { Document } from '../model/diagram';
+import { emptyDiagram } from '../model/diagram';
+import { loadDiagram, saveDiagram } from '../storage/localDiagram';
+
+export function useDiagram() {
+  const [initial] = useState(loadDiagram);
+  const [document, setDocument] = useState(initial.document);
+  const [error, setError] = useState(initial.error);
+  const [storageEnabled, setStorageEnabled] = useState(!initial.error);
+  const commit = useCallback((next: Document) => {
+    setDocument((previous) =>
+      JSON.stringify(previous) === JSON.stringify(next) ? previous : next,
+    );
+  }, []);
+  const retrySave = useCallback(() => {
+    const failure = saveDiagram(document);
+    setError(failure);
+    if (!failure) setStorageEnabled(true);
+  }, [document]);
+  useEffect(() => {
+    if (storageEnabled) setError(saveDiagram(document));
+  }, [document, storageEnabled]);
+  const rename = useCallback(
+    (name: string) => commit({ ...document, name }),
+    [document, commit],
+  );
+  const create = useCallback(() => commit(emptyDiagram()), [commit]);
+  return {
+    document,
+    commit,
+    rename,
+    create,
+    error,
+    recoveryRequired: !storageEnabled,
+    retrySave,
+  };
+}
