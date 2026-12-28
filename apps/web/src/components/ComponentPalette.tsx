@@ -2,12 +2,10 @@ import { Button } from './Controls';
 import type { Item } from '../model/diagram';
 import { componentIcons } from './componentIcons';
 import styled from 'styled-components';
+import { useCanvasInteraction } from '../canvas/CanvasInteractionProvider';
 
-export function ComponentPalette({
-  onAdd,
-}: {
-  onAdd: (type: Item['type']) => void;
-}) {
+export function ComponentPalette() {
+  const { addFromPalette: onAdd } = useCanvasInteraction();
   return (
     <Palette aria-label="Components">
       {(Object.keys(componentIcons) as Item['type'][]).map((type) => {

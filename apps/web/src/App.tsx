@@ -2,20 +2,25 @@ import { Button } from './components/Controls';
 import { ReactFlowProvider } from '@xyflow/react';
 import { DiagramCanvas } from './canvas/DiagramCanvas';
 import { Toolbar } from './components/Toolbar';
-import { useDiagram } from './editor/useDiagram';
+import { EditorProvider, useEditor } from './editor/EditorProvider';
+import { CanvasInteractionProvider } from './canvas/CanvasInteractionProvider';
+import { CanvasTools } from './canvas/CanvasTools';
+import { ComponentPalette } from './components/ComponentPalette';
 import styled from 'styled-components';
 import { AppThemeProvider } from './themes';
 
 export default function App() {
   return (
     <AppThemeProvider>
-      <Editor />
+      <EditorProvider>
+        <Editor />
+      </EditorProvider>
     </AppThemeProvider>
   );
 }
 
 function Editor() {
-  const diagram = useDiagram();
+  const diagram = useEditor();
   return (
     <Page>
       <Toolbar
@@ -24,7 +29,12 @@ function Editor() {
         onNew={diagram.create}
       />
       <ReactFlowProvider>
-        <DiagramCanvas document={diagram.document} commit={diagram.commit} />
+        <CanvasInteractionProvider key={diagram.document.id}>
+          <ComponentPalette />
+          <DiagramCanvas>
+            <CanvasTools />
+          </DiagramCanvas>
+        </CanvasInteractionProvider>
       </ReactFlowProvider>
       {diagram.error && (
         <StorageNotice role="alert">

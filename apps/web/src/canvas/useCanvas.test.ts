@@ -1,4 +1,6 @@
-import { createElement } from 'react';
+import { createElement, useState } from 'react';
+import type { Document } from '../model/diagram';
+import type { Geometry } from '../editor/EditorProvider';
 import type { PropsWithChildren } from 'react';
 import { ThemeProvider } from 'styled-components';
 import { theme } from '../themes/theme';
@@ -10,10 +12,18 @@ import { useCanvas } from './useCanvas';
 
 afterEach(cleanup);
 
+function useTestCanvas(
+  document: Document,
+  commit: (changes: Geometry[]) => void,
+) {
+  const [selected, select] = useState<string[]>([]);
+  return useCanvas(document, commit, selected, select);
+}
+
 it('commits one completed drag with absolute coordinates and no transient state', () => {
   const document = exampleDiagram();
   const commit = vi.fn();
-  const { result } = renderHook(() => useCanvas(document, commit), {
+  const { result } = renderHook(() => useTestCanvas(document, commit), {
     wrapper: AppThemeProvider,
   });
   const node = result.current.nodes.find(
@@ -44,17 +54,17 @@ it('commits one completed drag with absolute coordinates and no transient state'
   expect(commit).toHaveBeenCalledTimes(1);
   const saved = commit.mock.calls[0][0];
   expect(
-    saved.nodes.find((entry: { id: string }) => entry.id === node.id).position,
+    saved.find((entry: { id: string }) => entry.id === node.id).position,
   ).toEqual({ x: 160, y: 190 });
   expect(
-    saved.nodes.find((entry: { id: string }) => entry.id === node.id),
+    saved.find((entry: { id: string }) => entry.id === node.id),
   ).not.toHaveProperty('dragging');
 });
 
 it('keeps node and edge selection out of the saved document', () => {
   const document = exampleDiagram();
   const commit = vi.fn();
-  const { result } = renderHook(() => useCanvas(document, commit), {
+  const { result } = renderHook(() => useTestCanvas(document, commit), {
     wrapper: AppThemeProvider,
   });
   const node = result.current.nodes[0],
@@ -80,7 +90,7 @@ it('keeps node and edge selection out of the saved document', () => {
 it('moves a boundary and its contents in a single document commit', () => {
   const document = exampleDiagram();
   const commit = vi.fn();
-  const { result } = renderHook(() => useCanvas(document, commit), {
+  const { result } = renderHook(() => useTestCanvas(document, commit), {
     wrapper: AppThemeProvider,
   });
   const boundary = document.nodes[0];
@@ -97,7 +107,7 @@ it('moves a boundary and its contents in a single document commit', () => {
   );
   expect(commit).toHaveBeenCalledTimes(1);
   expect(
-    commit.mock.calls[0][0].nodes.find(
+    commit.mock.calls[0][0].find(
       (node: { id: string }) => node.id === client.id,
     ).position,
   ).toEqual({ x: client.position.x + 20, y: client.position.y + 30 });
@@ -112,7 +122,7 @@ it('uses provider colors for canvas connections', () => {
     createElement(ThemeProvider, { theme: activeTheme, children });
   const document = exampleDiagram();
   const commit = vi.fn();
-  const { result } = renderHook(() => useCanvas(document, commit), {
+  const { result } = renderHook(() => useTestCanvas(document, commit), {
     wrapper,
   });
   expect(result.current.edges[0].style?.stroke).toBe(activeTheme.color.edge);

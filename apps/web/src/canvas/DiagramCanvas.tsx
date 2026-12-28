@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback } from 'react';
+import type { PropsWithChildren } from 'react';
 import {
   Background,
   Controls,
@@ -11,15 +12,12 @@ import type {
   EdgeMouseHandler,
   NodeMouseHandler,
 } from '@xyflow/react';
-import type { Document, Item } from '../model/diagram';
-import { item, regroup, remove, uid } from '../model/diagram';
-import { ComponentPalette } from '../components/ComponentPalette';
+import type { Item } from '../model/diagram';
+import { item } from '../model/diagram';
+import { useEditor } from '../editor/EditorProvider';
+import { useCanvasInteraction } from './CanvasInteractionProvider';
 import { componentIcons } from '../components/componentIcons';
-import { LabelEditor } from '../components/LabelEditor';
-import { SelectionToolbar } from '../components/SelectionToolbar';
-import { useEditorShortcuts } from '../editor/useEditorShortcuts';
 import { DiagramNode } from './DiagramNode';
-import { BoundaryTool } from './BoundaryTool';
 import { useCanvas } from './useCanvas';
 import styled, { useTheme } from 'styled-components';
 
@@ -27,101 +25,40 @@ const nodeTypes = { element: DiagramNode };
 const panButtons = [1, 2];
 const fitOptions = { padding: 0.2 };
 
-interface Props {
-  document: Document;
-  commit: (document: Document) => void;
-}
 function ZoomLevel() {
   const { zoom } = useViewport();
   return <ZoomReadout>{Math.round(zoom * 100)}%</ZoomReadout>;
 }
-export function DiagramCanvas({ document, commit }: Props) {
+export function DiagramCanvas({ children }: PropsWithChildren) {
+  const editor = useEditor();
+  const { document, add } = editor;
+  const interaction = useCanvasInteraction();
+  const { container, selected, select, beginLabelEdit } = interaction;
   const theme = useTheme();
-  const canvas = useCanvas(document, commit);
+  const canvas = useCanvas(document, editor.updateGeometry, selected, select);
   const { screenToFlowPosition } = useReactFlow();
-  const container = useRef<HTMLElement>(null);
-  const [drawing, setDrawing] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const selectedIds = new Set(canvas.selected);
-  const chosen = document.nodes.find((node) => selectedIds.has(node.id));
-  const chosenEdge = document.edges.find((edge) => selectedIds.has(edge.id));
-  const editing =
-    document.nodes.find((node) => node.id === editingId) ??
-    document.edges.find((edge) => edge.id === editingId);
-
-  const add = useCallback(
-    (node: Item) =>
-      commit(regroup({ ...document, nodes: [...document.nodes, node] })),
-    [document, commit],
-  );
-  const addFromPalette = useCallback(
-    (type: Item['type']) => {
-      if (type === 'boundary') {
-        setDrawing(true);
-        return;
-      }
-      const bounds = container.current!.getBoundingClientRect();
-      const position = screenToFlowPosition({
-        x: bounds.left + bounds.width / 2,
-        y: bounds.top + bounds.height / 2,
-      });
-      add(item(type, position.x, position.y));
-    },
-    [screenToFlowPosition, add],
-  );
-  const clearSelection = canvas.clearSelection;
-  const deleteSelection = useCallback(() => {
-    commit(remove(document, new Set(canvas.selected)));
-    clearSelection();
-  }, [document, canvas.selected, commit, clearSelection]);
-  const cancel = useCallback(() => {
-    setEditingId(null);
-    setDrawing(false);
-    clearSelection();
-  }, [clearSelection]);
-  useEditorShortcuts({ remove: deleteSelection, cancel });
 
   const onConnect = useCallback(
     (connection: Connection) =>
-      commit({
-        ...document,
-        edges: [
-          ...document.edges,
-          {
-            ...connection,
-            id: uid(),
-            sourceHandle: connection.sourceHandle ?? 'out',
-            targetHandle: connection.targetHandle ?? 'in',
-            label: '',
-          },
-        ],
+      editor.connect({
+        source: connection.source,
+        target: connection.target,
+        sourceHandle: connection.sourceHandle ?? 'out',
+        targetHandle: connection.targetHandle ?? 'in',
       }),
-    [document, commit],
+    [editor.connect],
   );
   const onNodeDoubleClick = useCallback<NodeMouseHandler>(
-    (_, node) => setEditingId(node.id),
-    [],
+    (_, node) => beginLabelEdit(node.id),
+    [beginLabelEdit],
   );
   const onEdgeDoubleClick = useCallback<EdgeMouseHandler>(
-    (_, edge) => setEditingId(edge.id),
-    [],
+    (_, edge) => beginLabelEdit(edge.id),
+    [beginLabelEdit],
   );
-  const rename = (label: string) => {
-    commit({
-      ...document,
-      nodes: document.nodes.map((node) =>
-        node.id === editingId ? { ...node, label } : node,
-      ),
-      edges: document.edges.map((edge) =>
-        edge.id === editingId ? { ...edge, label } : edge,
-      ),
-    });
-    setEditingId(null);
-  };
 
   return (
     <>
-      <ComponentPalette onAdd={addFromPalette} />
       <CanvasSurface
         ref={container}
 
@@ -163,38 +100,8 @@ export function DiagramCanvas({ document, commit }: Props) {
           <Controls showInteractive={false} />
         </ReactFlow>
         <ZoomLevel />
-        {drawing && (
-          <BoundaryTool
-            onCreate={(boundary) => {
-              add(boundary);
-              setDrawing(false);
-            }}
-          />
-        )}
-        {(chosen || chosenEdge) && (
-          <SelectionToolbar
-            item={chosen}
-            onRename={() => setEditingId((chosen ?? chosenEdge)!.id)}
-            onColor={(color) =>
-              commit({
-                ...document,
-                nodes: document.nodes.map((node) =>
-                  node.id === chosen?.id ? { ...node, color } : node,
-                ),
-              })
-            }
-            onDelete={deleteSelection}
-          />
-        )}
+        {children}
       </CanvasSurface>
-      {editing && (
-        <LabelEditor
-          key={editing.id}
-          label={editing.label}
-          onSave={rename}
-          onClose={() => setEditingId(null)}
-        />
-      )}
     </>
   );
 }

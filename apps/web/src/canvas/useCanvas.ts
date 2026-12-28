@@ -9,7 +9,7 @@ import type {
   OnSelectionChangeParams,
 } from '@xyflow/react';
 import type { Document } from '../model/diagram';
-import { regroup } from '../model/diagram';
+import type { Geometry } from '../editor/EditorProvider';
 import { capture, renderNodes } from './adapter';
 
 function renderEdges(document: Document, theme: DefaultTheme): Edge[] {
@@ -24,14 +24,16 @@ function renderEdges(document: Document, theme: DefaultTheme): Edge[] {
 
 export function useCanvas(
   document: Document,
-  commit: (document: Document) => void,
+  commit: (geometry: Geometry[]) => void,
+  selected: string[],
+  select: (ids: string[]) => void,
 ) {
   const theme = useTheme();
   const [nodes, setNodes] = useState(() => renderNodes(document));
   const [edges, setEdges] = useState(() => renderEdges(document, theme));
-  const [selected, setSelected] = useState<string[]>([]);
   const nodesRef = useRef(nodes);
   const selectionRef = useRef(selected);
+  selectionRef.current = selected;
 
   useEffect(() => {
     const ids = new Set(selectionRef.current);
@@ -49,6 +51,19 @@ export function useCanvas(
     );
   }, [document, theme]);
 
+  useEffect(() => {
+    const ids = new Set(selected);
+    const next = nodesRef.current.map((node) => ({
+      ...node,
+      selected: ids.has(node.id),
+    }));
+    nodesRef.current = next;
+    setNodes(next);
+    setEdges((previous) =>
+      previous.map((edge) => ({ ...edge, selected: ids.has(edge.id) })),
+    );
+  }, [selected]);
+
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
       const next = applyNodeChanges(changes, nodesRef.current);
@@ -61,7 +76,20 @@ export function useCanvas(
             (change.type === 'dimensions' && change.resizing === false),
         )
       ) {
-        commit(regroup(capture(document, next)));
+        const before = new Map(document.nodes.map((node) => [node.id, node]));
+        commit(
+          capture(document, next)
+            .nodes.filter((node) => {
+              const original = before.get(node.id)!;
+              return (
+                node.position.x !== original.position.x ||
+                node.position.y !== original.position.y ||
+                node.size.width !== original.size.width ||
+                node.size.height !== original.size.height
+              );
+            })
+            .map(({ id, position, size }) => ({ id, position, size })),
+        );
       }
     },
     [document, commit],
@@ -74,27 +102,20 @@ export function useCanvas(
   const onSelectionChange = useCallback(
     ({ nodes, edges }: OnSelectionChangeParams) => {
       const next = [...nodes, ...edges].map((element) => element.id);
-      selectionRef.current = next;
-      setSelected((previous) =>
-        previous.length === next.length &&
-        previous.every((id, index) => id === next[index])
-          ? previous
-          : next,
-      );
+      select(next);
     },
-    [],
+    [select],
   );
 
   const clearSelection = useCallback(() => {
-    selectionRef.current = [];
-    setSelected([]);
+    select([]);
     const next = nodesRef.current.map((node) => ({ ...node, selected: false }));
     nodesRef.current = next;
     setNodes(next);
     setEdges((previous) =>
       previous.map((edge) => ({ ...edge, selected: false })),
     );
-  }, []);
+  }, [select]);
 
   return {
     nodes,
