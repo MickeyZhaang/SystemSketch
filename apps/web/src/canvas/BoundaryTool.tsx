@@ -1,49 +1,133 @@
-import { useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReactFlow } from '@xyflow/react';
+import type { XYPosition } from '@xyflow/react';
 import { item } from '../model/diagram';
 import type { Item } from '../model/diagram';
 import styled from 'styled-components';
+
+type Drawing = {
+  pointerId: number;
+  startClient: XYPosition;
+  startWorld: XYPosition;
+  surfaceOrigin: XYPosition;
+};
+
+function boundsBetween(start: XYPosition, end: XYPosition) {
+  return {
+    x: Math.min(start.x, end.x),
+    y: Math.min(start.y, end.y),
+    width: Math.abs(start.x - end.x),
+    height: Math.abs(start.y - end.y),
+  };
+}
 
 export function BoundaryTool({
   onCreate,
 }: {
   onCreate: (boundary: Item) => void;
 }) {
-  const start = useRef<{ x: number; y: number } | null>(null);
-  const { screenToFlowPosition } = useReactFlow();
+  const surface = useRef<HTMLDivElement>(null);
+  const drawing = useRef<Drawing | null>(null);
+  const [endWorld, setEndWorld] = useState<XYPosition | null>(null);
+  const { screenToFlowPosition, flowToScreenPosition } = useReactFlow();
+
+  const cancel = useCallback(() => {
+    const active = drawing.current;
+    drawing.current = null;
+    setEndWorld(null);
+    if (active && surface.current?.hasPointerCapture?.(active.pointerId)) {
+      surface.current.releasePointerCapture(active.pointerId);
+    }
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener('blur', cancel);
+    return () => {
+      window.removeEventListener('blur', cancel);
+      const active = drawing.current;
+      drawing.current = null;
+      if (active && surface.current?.hasPointerCapture?.(active.pointerId)) {
+        surface.current.releasePointerCapture(active.pointerId);
+      }
+    };
+  }, [cancel]);
+
+  const preview =
+    drawing.current && endWorld
+      ? boundsBetween(drawing.current.startWorld, endWorld)
+      : null;
+  const startScreen = preview
+    ? flowToScreenPosition({ x: preview.x, y: preview.y })
+    : null;
+  const endScreen = preview
+    ? flowToScreenPosition({
+        x: preview.x + preview.width,
+        y: preview.y + preview.height,
+      })
+    : null;
+  const surfaceOrigin = drawing.current?.surfaceOrigin;
+
   return (
     <DrawingSurface
+      ref={surface}
       onPointerDown={(event) => {
+        if (event.button !== 0 || !event.isPrimary || drawing.current) return;
+        const startClient = { x: event.clientX, y: event.clientY };
+        const bounds = event.currentTarget.getBoundingClientRect();
+        drawing.current = {
+          pointerId: event.pointerId,
+          startClient,
+          startWorld: screenToFlowPosition(startClient),
+          surfaceOrigin: { x: bounds.left, y: bounds.top },
+        };
         event.currentTarget.setPointerCapture(event.pointerId);
-        start.current = screenToFlowPosition({
-          x: event.clientX,
-          y: event.clientY,
-        });
+        setEndWorld(drawing.current.startWorld);
       }}
-      onPointerCancel={() => {
-        start.current = null;
+      onPointerMove={(event) => {
+        if (drawing.current?.pointerId !== event.pointerId) return;
+        setEndWorld(
+          screenToFlowPosition({ x: event.clientX, y: event.clientY }),
+        );
       }}
       onPointerUp={(event) => {
-        if (!start.current) return;
-        const end = screenToFlowPosition({
-          x: event.clientX,
-          y: event.clientY,
-        });
-        const origin = start.current;
-        const boundary = item(
-          'boundary',
-          Math.min(origin.x, end.x),
-          Math.min(origin.y, end.y),
-        );
+        const active = drawing.current;
+        if (!active || active.pointerId !== event.pointerId) return;
+        const endClient = { x: event.clientX, y: event.clientY };
+        const end = screenToFlowPosition(endClient);
+        cancel();
+        if (
+          Math.hypot(
+            endClient.x - active.startClient.x,
+            endClient.y - active.startClient.y,
+          ) < 4
+        )
+          return;
+        const bounds = boundsBetween(active.startWorld, end);
+        const boundary = item('boundary', bounds.x, bounds.y);
         boundary.size = {
-          width: Math.max(180, Math.abs(origin.x - end.x)),
-          height: Math.max(120, Math.abs(origin.y - end.y)),
+          width: Math.max(180, bounds.width),
+          height: Math.max(120, bounds.height),
         };
-        start.current = null;
         onCreate(boundary);
+      }}
+      onPointerCancel={(event) => {
+        if (drawing.current?.pointerId === event.pointerId) cancel();
+      }}
+      onLostPointerCapture={(event) => {
+        if (drawing.current?.pointerId === event.pointerId) cancel();
       }}
     >
       Drag to draw · Esc to cancel
+      {preview && startScreen && endScreen && surfaceOrigin && (
+        <Preview
+          style={{
+            left: startScreen.x - surfaceOrigin.x,
+            top: startScreen.y - surfaceOrigin.y,
+            width: endScreen.x - startScreen.x,
+            height: endScreen.y - startScreen.y,
+          }}
+        />
+      )}
     </DrawingSurface>
   );
 }
@@ -57,4 +141,11 @@ const DrawingSurface = styled.div`
   color: ${({ theme }) => theme.color.accent};
   background: ${({ theme }) => theme.color.drawing};
   touch-action: none;
+`;
+
+const Preview = styled.div`
+  position: absolute;
+  border: 1px dashed ${({ theme }) => theme.color.accent};
+  background: ${({ theme }) => theme.color.accent}18;
+  pointer-events: none;
 `;
