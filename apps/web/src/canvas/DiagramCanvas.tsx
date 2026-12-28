@@ -120,6 +120,8 @@ export function DiagramCanvas({ children }: PropsWithChildren) {
           panActivationKeyCode="Space"
           selectionOnDrag
           panOnDrag={panButtons}
+          panOnScroll
+          zoomOnScroll={false}
           zoomOnPinch={false}
           fitView
           fitViewOptions={fitOptions}
