@@ -28,7 +28,7 @@ export function CanvasTools() {
         />
       )}
       {mode.type === 'connect' && <ConnectionMenu />}
-      {chosen && (
+      {chosen && mode.type !== 'connect' && (
         <SelectionToolbar
           item={node}
           onRename={() => beginLabelEdit(chosen.id)}

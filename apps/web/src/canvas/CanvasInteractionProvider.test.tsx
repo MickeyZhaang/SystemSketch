@@ -41,7 +41,7 @@ it('lets two-finger navigation cancel boundary drawing and releases ownership', 
   expect(cancelBoundary).toHaveBeenCalledTimes(2);
 });
 
-it('keeps the pending arrow out of storage until a destination is chosen', () => {
+it('keeps an unfinished arrow after dismissing the chooser', () => {
   localStorage.clear();
   const { result } = renderHook(
     () => ({ interaction: useCanvasInteraction(), editor: useEditor() }),
@@ -49,18 +49,28 @@ it('keeps the pending arrow out of storage until a destination is chosen', () =>
   );
   const source = item('client', 0, 0);
   act(() => result.current.editor.add(source));
-  const saved = localStorage.getItem('systemsketch');
+  let arrowId = '';
+  act(() => {
+    arrowId = result.current.editor.addLooseArrow(source.id, {
+      x: 500,
+      y: 200,
+    });
+    result.current.interaction.beginConnection(arrowId, { x: 400, y: 300 });
+  });
+  expect(result.current.interaction.mode.type).toBe('connect');
+  expect(
+    JSON.parse(localStorage.getItem('systemsketch')!).edges[0],
+  ).toMatchObject({
+    id: arrowId,
+    target: null,
+  });
+
+  act(() => result.current.interaction.close());
+  expect(result.current.editor.document.edges[0].target).toBeNull();
 
   act(() =>
-    result.current.interaction.beginConnection(
-      source.id,
-      { x: 400, y: 300 },
-      { x: 500, y: 200 },
-    ),
+    result.current.interaction.beginConnection(arrowId, { x: 400, y: 300 }),
   );
-  expect(result.current.interaction.mode.type).toBe('connect');
-  expect(localStorage.getItem('systemsketch')).toBe(saved);
-
   act(() => result.current.interaction.chooseConnection('server'));
   expect(result.current.interaction.mode.type).toBe('idle');
   expect(result.current.editor.document.nodes).toHaveLength(2);

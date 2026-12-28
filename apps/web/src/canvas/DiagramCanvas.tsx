@@ -20,12 +20,14 @@ import { useEditor } from '../editor/EditorProvider';
 import { useCanvasInteraction } from './CanvasInteractionProvider';
 import { componentIcons } from '../components/componentIcons';
 import { DiagramNode } from './DiagramNode';
+import { LooseEdge } from './LooseEdge';
 import { useCanvas } from './useCanvas';
 import { useTouchPan } from './useTouchPan';
 import { sourceForConnectionMenu } from './connectionDrop';
 import styled, { useTheme } from 'styled-components';
 
 const nodeTypes = { element: DiagramNode };
+const edgeTypes = { loose: LooseEdge };
 const panButtons = [1, 2];
 const fitOptions = { padding: 0.2 };
 const proOptions = { hideAttribution: true };
@@ -102,6 +104,7 @@ export function DiagramCanvas({ children }: PropsWithChildren) {
         Math.hypot(client.x - origin.x, client.y - origin.y),
       );
       if (!source) return;
+      if (!validIds.has(source)) return;
       const bounds = container.current?.getBoundingClientRect();
       if (
         !bounds ||
@@ -114,17 +117,46 @@ export function DiagramCanvas({ children }: PropsWithChildren) {
       const beneath = window.document.elementFromPoint?.(client.x, client.y);
       if (beneath?.closest('[data-canvas-toolbar], .react-flow__controls'))
         return;
-      beginConnection(source, client, screenToFlowPosition(client));
+      const arrowId = editor.addLooseArrow(
+        source,
+        screenToFlowPosition(client),
+      );
+      beginConnection(arrowId, client);
     },
-    [flowToScreenPosition, container, beginConnection, screenToFlowPosition],
+    [
+      flowToScreenPosition,
+      container,
+      validIds,
+      editor.addLooseArrow,
+      beginConnection,
+      screenToFlowPosition,
+    ],
   );
   const onNodeDoubleClick = useCallback<NodeMouseHandler>(
     (_, node) => beginLabelEdit(node.id),
     [beginLabelEdit],
   );
+  const onEdgeClick = useCallback<EdgeMouseHandler>(
+    (event, edge) => {
+      if (edge.type === 'loose')
+        beginConnection(edge.id, { x: event.clientX, y: event.clientY });
+    },
+    [beginConnection],
+  );
+  const onEdgeContextMenu = useCallback<EdgeMouseHandler>(
+    (event, edge) => {
+      if (edge.type !== 'loose') return;
+      event.preventDefault();
+      onEdgeClick(event, edge);
+    },
+    [onEdgeClick],
+  );
   const onEdgeDoubleClick = useCallback<EdgeMouseHandler>(
-    (_, edge) => beginLabelEdit(edge.id),
-    [beginLabelEdit],
+    (event, edge) => {
+      if (edge.type === 'loose') onEdgeClick(event, edge);
+      else beginLabelEdit(edge.id);
+    },
+    [onEdgeClick, beginLabelEdit],
   );
 
   return (
@@ -155,6 +187,7 @@ export function DiagramCanvas({ children }: PropsWithChildren) {
           nodes={canvas.nodes}
           edges={canvas.edges}
           nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
           onNodesChange={canvas.onNodesChange}
           onEdgesChange={canvas.onEdgesChange}
           onSelectionChange={canvas.onSelectionChange}
@@ -162,6 +195,8 @@ export function DiagramCanvas({ children }: PropsWithChildren) {
           onConnectEnd={onConnectEnd}
           isValidConnection={isValidConnection}
           onNodeDoubleClick={onNodeDoubleClick}
+          onEdgeClick={onEdgeClick}
+          onEdgeContextMenu={onEdgeContextMenu}
           onEdgeDoubleClick={onEdgeDoubleClick}
           deleteKeyCode={null}
           multiSelectionKeyCode="Shift"

@@ -19,7 +19,7 @@ type Mode =
   | { type: 'idle' }
   | { type: 'boundary' }
   | { type: 'label'; id: string }
-  | { type: 'connect'; source: string; client: Point; world: Point };
+  | { type: 'connect'; arrowId: string; client: Point };
 type GestureOwner = 'boundary' | 'touch-pan';
 
 function useInteractionValue() {
@@ -71,19 +71,19 @@ function useInteractionValue() {
     [],
   );
   const beginConnection = useCallback(
-    (source: string, client: Point, world: Point) => {
+    (arrowId: string, client: Point) => {
       close();
-      setMode({ type: 'connect', source, client, world });
+      setMode({ type: 'connect', arrowId, client });
     },
     [close],
   );
   const chooseConnection = useCallback(
     (type: Kind) => {
       if (mode.type !== 'connect') return;
-      editor.addConnected(mode.source, type, mode.world);
+      editor.completeLooseArrow(mode.arrowId, type);
       close();
     },
-    [editor.addConnected, mode, close],
+    [editor.completeLooseArrow, mode, close],
   );
   const cancel = useCallback(() => {
     close();

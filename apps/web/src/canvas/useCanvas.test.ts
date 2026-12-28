@@ -128,3 +128,35 @@ it('uses provider colors for canvas connections', () => {
   expect(result.current.edges[0].style?.stroke).toBe(activeTheme.color.edge);
   expect(result.current.edges[0].labelStyle?.fill).toBe(activeTheme.color.text);
 });
+
+it('projects an unfinished arrow through its source handles without changing its saved endpoint', () => {
+  const document = exampleDiagram();
+  const source = document.nodes.find((node) => node.type === 'client')!;
+  document.edges = [
+    {
+      id: 'unfinished',
+      source: source.id,
+      sourceHandle: 'out',
+      target: null,
+      targetHandle: null,
+      targetPosition: { x: 600, y: 300 },
+      label: '',
+    },
+  ];
+  const { result } = renderHook(() => useTestCanvas(document, vi.fn()), {
+    wrapper: AppThemeProvider,
+  });
+  expect(result.current.edges[0]).toMatchObject({
+    id: 'unfinished',
+    type: 'loose',
+    source: source.id,
+    target: source.id,
+    sourceHandle: 'out',
+    targetHandle: 'in',
+    data: { targetPosition: { x: 600, y: 300 } },
+  });
+  expect(document.edges[0]).toMatchObject({
+    target: null,
+    targetPosition: { x: 600, y: 300 },
+  });
+});

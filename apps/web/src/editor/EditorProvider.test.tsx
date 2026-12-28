@@ -57,13 +57,27 @@ it('does not save a connection to a missing or boundary node', () => {
   expect(localStorage.getItem('systemsketch')).toBe(saved);
 });
 
-it('creates a connected component in one document update', () => {
+it('persists an unfinished arrow and later attaches a component to the same edge', () => {
   const { result } = renderHook(useEditor, { wrapper: EditorProvider });
   const source = item('client', 0, 0);
   act(() => result.current.add(source));
-  act(() =>
-    result.current.addConnected(source.id, 'server', { x: 400, y: 200 }),
+  let arrowId = '';
+  act(() => {
+    arrowId = result.current.addLooseArrow(source.id, { x: 400, y: 200 });
+  });
+  expect(result.current.document.edges).toEqual([
+    expect.objectContaining({
+      id: arrowId,
+      source: source.id,
+      target: null,
+      targetPosition: { x: 400, y: 200 },
+    }),
+  ]);
+  expect(JSON.parse(localStorage.getItem('systemsketch')!).edges[0].id).toBe(
+    arrowId,
   );
+
+  act(() => result.current.completeLooseArrow(arrowId, 'server'));
   const { nodes, edges } = result.current.document;
   expect(nodes).toHaveLength(2);
   expect(edges).toHaveLength(1);
@@ -72,6 +86,7 @@ it('creates a connected component in one document update', () => {
     position: { x: 310, y: 150 },
   });
   expect(edges[0]).toMatchObject({
+    id: arrowId,
     source: source.id,
     target: nodes[1].id,
     sourceHandle: 'out',
@@ -81,8 +96,7 @@ it('creates a connected component in one document update', () => {
     result.current.document,
   );
 
-  act(() =>
-    result.current.addConnected('missing', 'database', { x: 700, y: 200 }),
-  );
+  act(() => result.current.addLooseArrow('missing', { x: 700, y: 200 }));
   expect(result.current.document.nodes).toHaveLength(2);
+  expect(result.current.document.edges).toHaveLength(1);
 });

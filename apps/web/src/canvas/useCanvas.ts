@@ -9,17 +9,38 @@ import type {
   OnSelectionChangeParams,
 } from '@xyflow/react';
 import type { Document } from '../model/diagram';
+import { isLooseLink } from '../model/diagram';
 import type { Geometry } from '../editor/EditorProvider';
 import { capture, renderNodes } from './adapter';
 
 function renderEdges(document: Document, theme: DefaultTheme): Edge[] {
-  return document.edges.map((edge) => ({
-    ...edge,
-    markerEnd: { type: MarkerType.ArrowClosed, color: theme.color.edge },
-    style: { stroke: theme.color.edge, strokeWidth: 1.6 },
-    labelStyle: { fill: theme.color.text },
-    labelBgStyle: { fill: theme.color.surface },
-  }));
+  return document.edges.map((edge) => {
+    const presentation = {
+      id: edge.id,
+      source: edge.source,
+      sourceHandle: edge.sourceHandle,
+      label: edge.label,
+      markerEnd: { type: MarkerType.ArrowClosed, color: theme.color.edge },
+      style: { stroke: theme.color.edge, strokeWidth: 1.6 },
+      labelStyle: { fill: theme.color.text },
+      labelBgStyle: { fill: theme.color.surface },
+    };
+    return isLooseLink(edge)
+      ? {
+          ...presentation,
+          target: edge.source,
+          targetHandle: 'in',
+          type: 'loose',
+          data: { targetPosition: edge.targetPosition },
+          reconnectable: false,
+          ariaLabel: 'Unfinished arrow',
+        }
+      : {
+          ...presentation,
+          target: edge.target,
+          targetHandle: edge.targetHandle,
+        };
+  });
 }
 
 export function useCanvas(

@@ -1,9 +1,10 @@
 import { createContext, useContext, useMemo } from 'react';
 import type { PropsWithChildren } from 'react';
-import type { Item, Kind, Link } from '../model/diagram';
+import type { ConnectedLink, Item, Kind } from '../model/diagram';
 import {
   canConnect,
   connectableIds,
+  isLooseLink,
   item,
   regroup,
   remove,
@@ -22,31 +23,61 @@ function useEditorValue() {
         commit((previous) =>
           regroup({ ...previous, nodes: [...previous.nodes, node] }),
         ),
-      addConnected: (source: string, type: Kind, position: Item['position']) =>
+      addLooseArrow: (source: string, targetPosition: Item['position']) => {
+        const id = uid();
+        commit((previous) =>
+          connectableIds(previous).has(source) &&
+          Number.isFinite(targetPosition.x) &&
+          Number.isFinite(targetPosition.y)
+            ? {
+                ...previous,
+                edges: [
+                  ...previous.edges,
+                  {
+                    id,
+                    source,
+                    sourceHandle: 'out',
+                    target: null,
+                    targetHandle: null,
+                    targetPosition,
+                    label: '',
+                  },
+                ],
+              }
+            : previous,
+        );
+        return id;
+      },
+      completeLooseArrow: (id: string, type: Kind) => {
+        const node = item(type, 0, 0);
         commit((previous) => {
-          if (!connectableIds(previous).has(source)) return previous;
-          const node = item(type, position.x, position.y);
-          node.position = {
-            x: position.x - node.size.width / 2,
-            y: position.y - node.size.height / 2,
+          const arrow = previous.edges.find((edge) => edge.id === id);
+          if (!arrow || !isLooseLink(arrow)) return previous;
+          const placed = {
+            ...node,
+            position: {
+              x: arrow.targetPosition.x - node.size.width / 2,
+              y: arrow.targetPosition.y - node.size.height / 2,
+            },
+          };
+          const connected: ConnectedLink = {
+            id: arrow.id,
+            source: arrow.source,
+            sourceHandle: arrow.sourceHandle,
+            target: placed.id,
+            targetHandle: 'in',
+            label: arrow.label,
           };
           return regroup({
             ...previous,
-            nodes: [...previous.nodes, node],
-            edges: [
-              ...previous.edges,
-              {
-                id: uid(),
-                source,
-                target: node.id,
-                sourceHandle: 'out',
-                targetHandle: 'in',
-                label: '',
-              },
-            ],
+            nodes: [...previous.nodes, placed],
+            edges: previous.edges.map((edge) =>
+              edge.id === id ? connected : edge,
+            ),
           });
-        }),
-      connect: (connection: Omit<Link, 'id' | 'label'>) =>
+        });
+      },
+      connect: (connection: Omit<ConnectedLink, 'id' | 'label'>) =>
         commit((previous) =>
           canConnect(connectableIds(previous), connection)
             ? {

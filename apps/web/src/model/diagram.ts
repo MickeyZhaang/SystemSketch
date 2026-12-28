@@ -8,13 +8,28 @@ export interface Item {
   boundaryId: string | null;
   color: string;
 }
-export interface Link {
+interface LinkFields {
   id: string;
   source: string;
-  target: string;
   sourceHandle: string;
-  targetHandle: string;
   label: string;
+}
+
+export interface ConnectedLink extends LinkFields {
+  target: string;
+  targetHandle: string;
+}
+
+export interface LooseLink extends LinkFields {
+  target: null;
+  targetHandle: null;
+  targetPosition: Item['position'];
+}
+
+export type Link = ConnectedLink | LooseLink;
+
+export function isLooseLink(link: Link): link is LooseLink {
+  return link.target === null;
 }
 export interface Document {
   version: 1;
@@ -34,7 +49,10 @@ export function connectableIds(doc: Document): Set<string> {
 
 export function canConnect(
   ids: ReadonlySet<string>,
-  connection: Pick<Link, 'source' | 'target' | 'sourceHandle' | 'targetHandle'>,
+  connection: Pick<
+    ConnectedLink,
+    'source' | 'target' | 'sourceHandle' | 'targetHandle'
+  >,
 ): boolean {
   return (
     ids.has(connection.source) &&
@@ -104,7 +122,10 @@ export function remove(doc: Document, ids: Set<string>): Document {
         boundaryId: n.boundaryId && ids.has(n.boundaryId) ? null : n.boundaryId,
       })),
     edges: doc.edges.filter(
-      (e) => !ids.has(e.id) && !ids.has(e.source) && !ids.has(e.target),
+      (e) =>
+        !ids.has(e.id) &&
+        !ids.has(e.source) &&
+        (e.target === null || !ids.has(e.target)),
     ),
   };
 }
@@ -158,7 +179,19 @@ export function parse(raw: string): Document {
       throw Error('Invalid boundary membership.');
   }
   const validIds = connectableIds(d);
-  for (const e of d.edges)
-    if (!canConnect(validIds, e)) throw Error('Invalid connection.');
+  for (const e of d.edges) {
+    if (e.target === null) {
+      if (
+        !validIds.has(e.source) ||
+        e.sourceHandle !== 'out' ||
+        e.targetHandle !== null ||
+        !Number.isFinite(e.targetPosition?.x) ||
+        !Number.isFinite(e.targetPosition?.y)
+      )
+        throw Error('Invalid connection.');
+    } else if (!canConnect(validIds, e)) {
+      throw Error('Invalid connection.');
+    }
+  }
   return d;
 }
