@@ -3,6 +3,15 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { AppThemeProvider } from '../themes';
 import { BoundaryTool } from './BoundaryTool';
 
+const gestures = vi.hoisted(() => ({
+  claimGesture: vi.fn(() => true),
+  releaseGesture: vi.fn(),
+}));
+
+vi.mock('./CanvasInteractionProvider', () => ({
+  useCanvasInteraction: () => gestures,
+}));
+
 vi.mock('@xyflow/react', () => ({
   useReactFlow: () => ({
     screenToFlowPosition: ({ x, y }: { x: number; y: number }) => ({

@@ -44,12 +44,32 @@ export function DiagramCanvas({ children }: PropsWithChildren) {
   const editor = useEditor();
   const { document, add } = editor;
   const interaction = useCanvasInteraction();
-  const { container, selected, select, beginLabelEdit } = interaction;
+  const {
+    container,
+    selected,
+    select,
+    beginLabelEdit,
+    claimGesture,
+    releaseGesture,
+  } = interaction;
   const theme = useTheme();
   const canvas = useCanvas(document, editor.updateGeometry, selected, select);
   const validIds = useMemo(() => connectableIds(document), [document]);
   const { screenToFlowPosition, getViewport, setViewport } = useReactFlow();
-  const touchPan = useTouchPan(getViewport, setViewport);
+  const beginTouchPan = useCallback(
+    (cancel: () => void) => claimGesture('touch-pan', cancel),
+    [claimGesture],
+  );
+  const endTouchPan = useCallback(
+    () => releaseGesture('touch-pan'),
+    [releaseGesture],
+  );
+  const touchPan = useTouchPan(
+    getViewport,
+    setViewport,
+    beginTouchPan,
+    endTouchPan,
+  );
 
   const onConnect = useCallback(
     (connection: Connection) => editor.connect(diagramConnection(connection)),
@@ -150,4 +170,5 @@ const CanvasSurface = styled.main`
   position: relative;
   min-width: 0;
   min-height: 0;
+  touch-action: none;
 `;

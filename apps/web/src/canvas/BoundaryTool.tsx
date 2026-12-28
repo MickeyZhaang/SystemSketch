@@ -4,6 +4,7 @@ import type { XYPosition } from '@xyflow/react';
 import { item } from '../model/diagram';
 import type { Item } from '../model/diagram';
 import styled from 'styled-components';
+import { useCanvasInteraction } from './CanvasInteractionProvider';
 
 type Drawing = {
   pointerId: number;
@@ -30,15 +31,17 @@ export function BoundaryTool({
   const drawing = useRef<Drawing | null>(null);
   const [endWorld, setEndWorld] = useState<XYPosition | null>(null);
   const { screenToFlowPosition, flowToScreenPosition } = useReactFlow();
+  const { claimGesture, releaseGesture } = useCanvasInteraction();
 
   const cancel = useCallback(() => {
     const active = drawing.current;
     drawing.current = null;
     setEndWorld(null);
+    releaseGesture('boundary');
     if (active && surface.current?.hasPointerCapture?.(active.pointerId)) {
       surface.current.releasePointerCapture(active.pointerId);
     }
-  }, []);
+  }, [releaseGesture]);
 
   useEffect(() => {
     window.addEventListener('blur', cancel);
@@ -46,11 +49,12 @@ export function BoundaryTool({
       window.removeEventListener('blur', cancel);
       const active = drawing.current;
       drawing.current = null;
+      releaseGesture('boundary');
       if (active && surface.current?.hasPointerCapture?.(active.pointerId)) {
         surface.current.releasePointerCapture(active.pointerId);
       }
     };
-  }, [cancel]);
+  }, [cancel, releaseGesture]);
 
   const preview =
     drawing.current && endWorld
@@ -72,6 +76,7 @@ export function BoundaryTool({
       ref={surface}
       onPointerDown={(event) => {
         if (event.button !== 0 || !event.isPrimary || drawing.current) return;
+        if (!claimGesture('boundary', cancel)) return;
         const startClient = { x: event.clientX, y: event.clientY };
         const bounds = event.currentTarget.getBoundingClientRect();
         drawing.current = {

@@ -27,15 +27,21 @@ function centerOf(touches: TouchList, ids: [number, number]): Point | null {
 export function useTouchPan(
   getViewport: () => Viewport,
   setViewport: SetViewport,
+  begin: (cancel: () => void) => boolean,
+  end: () => void,
 ) {
   const gesture = useRef<TouchPan | null>(null);
   const reset = useCallback(() => {
     gesture.current = null;
-  }, []);
+    end();
+  }, [end]);
 
   useEffect(() => {
     window.addEventListener('blur', reset);
-    return () => window.removeEventListener('blur', reset);
+    return () => {
+      window.removeEventListener('blur', reset);
+      reset();
+    };
   }, [reset]);
 
   const onTouchStartCapture = useCallback(
@@ -48,6 +54,8 @@ export function useTouchPan(
         event.touches[0].identifier,
         event.touches[1].identifier,
       ];
+      if (gesture.current) reset();
+      if (!begin(reset)) return;
       gesture.current = {
         ids,
         center: centerOf(event.touches, ids)!,
@@ -56,7 +64,7 @@ export function useTouchPan(
       event.preventDefault();
       event.stopPropagation();
     },
-    [getViewport, reset],
+    [begin, getViewport, reset],
   );
 
   const onTouchMoveCapture = useCallback(

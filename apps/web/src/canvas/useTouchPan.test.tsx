@@ -10,6 +10,8 @@ const touch = (identifier: number, clientX: number, clientY: number) => ({
   clientX,
   clientY,
 });
+const begin = () => true;
+const end = () => {};
 
 function Surface({
   getViewport,
@@ -19,7 +21,10 @@ function Surface({
   setViewport: SetViewport;
 }) {
   return (
-    <main data-testid="surface" {...useTouchPan(getViewport, setViewport)} />
+    <main
+      data-testid="surface"
+      {...useTouchPan(getViewport, setViewport, begin, end)}
+    />
   );
 }
 

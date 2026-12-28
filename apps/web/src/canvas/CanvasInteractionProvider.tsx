@@ -15,12 +15,38 @@ import type { Item } from '../model/diagram';
 
 type Mode =
   { type: 'idle' } | { type: 'boundary' } | { type: 'label'; id: string };
+type GestureOwner = 'boundary' | 'touch-pan';
+
 function useInteractionValue() {
   const editor = useEditor();
   const { screenToFlowPosition } = useReactFlow();
   const container = useRef<HTMLElement>(null);
+  const gesture = useRef<{
+    owner: GestureOwner;
+    cancel: () => void;
+  } | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [mode, setMode] = useState<Mode>({ type: 'idle' });
+  const releaseGesture = useCallback((owner: GestureOwner) => {
+    if (gesture.current?.owner === owner) gesture.current = null;
+  }, []);
+  const claimGesture = useCallback(
+    (owner: GestureOwner, cancel: () => void) => {
+      if (gesture.current?.owner === owner) return false;
+      if (gesture.current && owner !== 'touch-pan') return false;
+      const previous = gesture.current;
+      gesture.current = null;
+      previous?.cancel();
+      gesture.current = { owner, cancel };
+      return true;
+    },
+    [],
+  );
+  const cancelGesture = useCallback(() => {
+    const active = gesture.current;
+    gesture.current = null;
+    active?.cancel();
+  }, []);
   const select = useCallback(
     (ids: string[]) =>
       setSelected((previous) =>
@@ -31,15 +57,18 @@ function useInteractionValue() {
       ),
     [],
   );
-  const close = useCallback(() => setMode({ type: 'idle' }), []);
+  const close = useCallback(() => {
+    cancelGesture();
+    setMode({ type: 'idle' });
+  }, [cancelGesture]);
   const beginLabelEdit = useCallback(
     (id: string) => setMode({ type: 'label', id }),
     [],
   );
   const cancel = useCallback(() => {
-    setMode({ type: 'idle' });
+    close();
     setSelected([]);
-  }, []);
+  }, [close]);
   const deleteSelection = useCallback(() => {
     if (mode.type === 'label') return;
     editor.deleteElements(selected);
@@ -74,6 +103,8 @@ function useInteractionValue() {
       cancel,
       deleteSelection,
       addFromPalette,
+      claimGesture,
+      releaseGesture,
     }),
     [
       selected,
@@ -84,6 +115,8 @@ function useInteractionValue() {
       cancel,
       deleteSelection,
       addFromPalette,
+      claimGesture,
+      releaseGesture,
     ],
   );
 }
