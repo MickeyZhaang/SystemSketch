@@ -23,6 +23,27 @@ export interface Document {
   nodes: Item[];
   edges: Link[];
 }
+
+export function connectableIds(doc: Document): Set<string> {
+  const ids = new Set<string>();
+  for (const node of doc.nodes) {
+    if (node.type !== 'boundary') ids.add(node.id);
+  }
+  return ids;
+}
+
+export function canConnect(
+  ids: ReadonlySet<string>,
+  connection: Pick<Link, 'source' | 'target' | 'sourceHandle' | 'targetHandle'>,
+): boolean {
+  return (
+    ids.has(connection.source) &&
+    ids.has(connection.target) &&
+    connection.sourceHandle === 'out' &&
+    connection.targetHandle === 'in'
+  );
+}
+
 export const uid = () => crypto.randomUUID();
 export function item(type: Item['type'], x: number, y: number): Item {
   return {
@@ -136,15 +157,8 @@ export function parse(raw: string): Document {
     )
       throw Error('Invalid boundary membership.');
   }
+  const validIds = connectableIds(d);
   for (const e of d.edges)
-    if (
-      !nodes.has(e.source) ||
-      !nodes.has(e.target) ||
-      nodes.get(e.source)?.type === 'boundary' ||
-      nodes.get(e.target)?.type === 'boundary' ||
-      e.sourceHandle !== 'out' ||
-      e.targetHandle !== 'in'
-    )
-      throw Error('Invalid connection.');
+    if (!canConnect(validIds, e)) throw Error('Invalid connection.');
   return d;
 }

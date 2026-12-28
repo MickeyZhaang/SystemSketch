@@ -1,7 +1,13 @@
 import { createContext, useContext, useMemo } from 'react';
 import type { PropsWithChildren } from 'react';
 import type { Item, Link } from '../model/diagram';
-import { regroup, remove, uid } from '../model/diagram';
+import {
+  canConnect,
+  connectableIds,
+  regroup,
+  remove,
+  uid,
+} from '../model/diagram';
 import { useDiagram } from './useDiagram';
 
 export type Geometry = Pick<Item, 'id' | 'position' | 'size'>;
@@ -15,13 +21,18 @@ function useEditorValue() {
         commit((previous) =>
           regroup({ ...previous, nodes: [...previous.nodes, node] }),
         ),
-      connect: (connection: Omit<Link, 'id' | 'label'>) => {
-        const edge = { ...connection, id: uid(), label: '' };
-        commit((previous) => ({
-          ...previous,
-          edges: [...previous.edges, edge],
-        }));
-      },
+      connect: (connection: Omit<Link, 'id' | 'label'>) =>
+        commit((previous) =>
+          canConnect(connectableIds(previous), connection)
+            ? {
+                ...previous,
+                edges: [
+                  ...previous.edges,
+                  { ...connection, id: uid(), label: '' },
+                ],
+              }
+            : previous,
+        ),
       updateGeometry: (changes: Geometry[]) => {
         const index = new Map(changes.map((change) => [change.id, change]));
         commit((previous) =>

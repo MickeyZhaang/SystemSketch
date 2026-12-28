@@ -1,6 +1,6 @@
 import { exampleDiagram } from './diagram.fixture';
 import { describe, expect, it } from 'vitest';
-import { parse, regroup, remove } from './diagram';
+import { canConnect, connectableIds, parse, regroup, remove } from './diagram';
 describe('diagram integrity', () => {
   it('round trips structure and stable IDs', () => {
     const d = exampleDiagram();
@@ -35,6 +35,17 @@ describe('diagram integrity', () => {
     expect(() => parse(JSON.stringify(d))).toThrow();
     d.nodes.push(d.nodes[0]);
     expect(() => parse(JSON.stringify(d))).toThrow();
+  });
+  it('uses the same connection rules for editing and loading', () => {
+    const d = exampleDiagram();
+    const ids = connectableIds(d);
+    const edge = d.edges[0];
+    expect(canConnect(ids, edge)).toBe(true);
+    expect(canConnect(ids, { ...edge, target: d.nodes[0].id })).toBe(false);
+    expect(canConnect(ids, { ...edge, target: 'missing' })).toBe(false);
+    expect(canConnect(ids, { ...edge, targetHandle: 'out' })).toBe(false);
+    d.edges[0] = { ...edge, target: d.nodes[0].id };
+    expect(() => parse(JSON.stringify(d))).toThrow('Invalid connection.');
   });
   it('supports empty diagrams', () => {
     const d = { ...exampleDiagram(), nodes: [], edges: [] };

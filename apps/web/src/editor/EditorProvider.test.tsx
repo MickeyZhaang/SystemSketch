@@ -29,3 +29,30 @@ it('composes consecutive commands against the latest document and persists them'
   act(() => result.current.deleteElements([server.id]));
   expect(result.current.document.edges).toEqual([]);
 });
+
+it('does not save a connection to a missing or boundary node', () => {
+  const { result } = renderHook(useEditor, { wrapper: EditorProvider });
+  const client = item('client', 0, 0);
+  const boundary = item('boundary', 300, 0);
+  act(() => {
+    result.current.add(client);
+    result.current.add(boundary);
+  });
+  const saved = localStorage.getItem('systemsketch');
+  act(() => {
+    result.current.connect({
+      source: client.id,
+      target: boundary.id,
+      sourceHandle: 'out',
+      targetHandle: 'in',
+    });
+    result.current.connect({
+      source: client.id,
+      target: 'missing',
+      sourceHandle: 'out',
+      targetHandle: 'in',
+    });
+  });
+  expect(result.current.document.edges).toEqual([]);
+  expect(localStorage.getItem('systemsketch')).toBe(saved);
+});

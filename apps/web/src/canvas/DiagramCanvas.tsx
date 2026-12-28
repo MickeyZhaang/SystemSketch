@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { PropsWithChildren } from 'react';
 import {
   Background,
@@ -9,11 +9,12 @@ import {
 } from '@xyflow/react';
 import type {
   Connection,
+  Edge,
   EdgeMouseHandler,
   NodeMouseHandler,
 } from '@xyflow/react';
 import type { Item } from '../model/diagram';
-import { item } from '../model/diagram';
+import { canConnect, connectableIds, item } from '../model/diagram';
 import { useEditor } from '../editor/EditorProvider';
 import { useCanvasInteraction } from './CanvasInteractionProvider';
 import { componentIcons } from '../components/componentIcons';
@@ -26,6 +27,15 @@ const nodeTypes = { element: DiagramNode };
 const panButtons = [1, 2];
 const fitOptions = { padding: 0.2 };
 
+function diagramConnection(connection: Connection | Edge) {
+  return {
+    source: connection.source,
+    target: connection.target,
+    sourceHandle: connection.sourceHandle ?? '',
+    targetHandle: connection.targetHandle ?? '',
+  };
+}
+
 function ZoomLevel() {
   const { zoom } = useViewport();
   return <ZoomReadout>{Math.round(zoom * 100)}%</ZoomReadout>;
@@ -37,18 +47,18 @@ export function DiagramCanvas({ children }: PropsWithChildren) {
   const { container, selected, select, beginLabelEdit } = interaction;
   const theme = useTheme();
   const canvas = useCanvas(document, editor.updateGeometry, selected, select);
+  const validIds = useMemo(() => connectableIds(document), [document]);
   const { screenToFlowPosition, getViewport, setViewport } = useReactFlow();
   const touchPan = useTouchPan(getViewport, setViewport);
 
   const onConnect = useCallback(
-    (connection: Connection) =>
-      editor.connect({
-        source: connection.source,
-        target: connection.target,
-        sourceHandle: connection.sourceHandle ?? 'out',
-        targetHandle: connection.targetHandle ?? 'in',
-      }),
+    (connection: Connection) => editor.connect(diagramConnection(connection)),
     [editor.connect],
+  );
+  const isValidConnection = useCallback(
+    (connection: Connection | Edge) =>
+      canConnect(validIds, diagramConnection(connection)),
+    [validIds],
   );
   const onNodeDoubleClick = useCallback<NodeMouseHandler>(
     (_, node) => beginLabelEdit(node.id),
@@ -86,6 +96,7 @@ export function DiagramCanvas({ children }: PropsWithChildren) {
           onEdgesChange={canvas.onEdgesChange}
           onSelectionChange={canvas.onSelectionChange}
           onConnect={onConnect}
+          isValidConnection={isValidConnection}
           onNodeDoubleClick={onNodeDoubleClick}
           onEdgeDoubleClick={onEdgeDoubleClick}
           deleteKeyCode={null}
