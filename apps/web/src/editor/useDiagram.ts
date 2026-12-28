@@ -8,10 +8,13 @@ export function useDiagram() {
   const [document, setDocument] = useState(initial.document);
   const [error, setError] = useState(initial.error);
   const [storageEnabled, setStorageEnabled] = useState(!initial.error);
-  const commit = useCallback((next: Document) => {
-    setDocument((previous) =>
-      JSON.stringify(previous) === JSON.stringify(next) ? previous : next,
-    );
+  const commit = useCallback((update: (previous: Document) => Document) => {
+    setDocument((previous) => {
+      const next = update(previous);
+      return JSON.stringify(previous) === JSON.stringify(next)
+        ? previous
+        : next;
+    });
   }, []);
   const retrySave = useCallback(() => {
     const failure = saveDiagram(document);
@@ -22,10 +25,13 @@ export function useDiagram() {
     if (storageEnabled) setError(saveDiagram(document));
   }, [document, storageEnabled]);
   const rename = useCallback(
-    (name: string) => commit({ ...document, name }),
-    [document, commit],
+    (name: string) => commit((previous) => ({ ...previous, name })),
+    [commit],
   );
-  const create = useCallback(() => commit(emptyDiagram()), [commit]);
+  const create = useCallback(() => {
+    const next = emptyDiagram();
+    commit(() => next);
+  }, [commit]);
   return {
     document,
     commit,

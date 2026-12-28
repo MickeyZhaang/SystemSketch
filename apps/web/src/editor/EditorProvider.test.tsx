@@ -1,0 +1,31 @@
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { EditorProvider, useEditor } from './EditorProvider';
+import { item } from '../model/diagram';
+
+beforeEach(() => localStorage.clear());
+afterEach(cleanup);
+it('composes consecutive commands against the latest document and persists them', () => {
+  const { result } = renderHook(useEditor, { wrapper: EditorProvider });
+  const client = item('client', 0, 0),
+    server = item('server', 300, 0);
+  act(() => {
+    result.current.add(client);
+    result.current.add(server);
+    result.current.connect({
+      source: client.id,
+      target: server.id,
+      sourceHandle: 'out',
+      targetHandle: 'in',
+    });
+    result.current.renameLabel(client.id, 'Browser');
+  });
+  expect(result.current.document.nodes).toHaveLength(2);
+  expect(result.current.document.edges).toHaveLength(1);
+  expect(result.current.document.nodes[0].label).toBe('Browser');
+  expect(JSON.parse(localStorage.getItem('systemsketch')!)).toEqual(
+    result.current.document,
+  );
+  act(() => result.current.deleteElements([server.id]));
+  expect(result.current.document.edges).toEqual([]);
+});
