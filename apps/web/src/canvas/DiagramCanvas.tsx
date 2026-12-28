@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import type { PropsWithChildren } from 'react';
 import {
   Background,
@@ -37,6 +37,8 @@ export function DiagramCanvas({ children }: PropsWithChildren) {
   const theme = useTheme();
   const canvas = useCanvas(document, editor.updateGeometry, selected, select);
   const { screenToFlowPosition } = useReactFlow();
+  const { getViewport, setViewport } = useReactFlow();
+  const touchCenter = useRef<{ x: number; y: number } | null>(null);
 
   const onConnect = useCallback(
     (connection: Connection) =>
@@ -61,6 +63,33 @@ export function DiagramCanvas({ children }: PropsWithChildren) {
     <>
       <CanvasSurface
         ref={container}
+        onTouchStartCapture={(event) => {
+          if (event.touches.length === 2) {
+            touchCenter.current = getTouchCenter(event.touches);
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
+        onTouchMoveCapture={(event) => {
+          if (event.touches.length < 2 || !touchCenter.current) return;
+          const nextCenter = getTouchCenter(event.touches);
+          const previousCenter = touchCenter.current;
+          const viewport = getViewport();
+          touchCenter.current = nextCenter;
+          event.preventDefault();
+          event.stopPropagation();
+          void setViewport({
+            x: viewport.x + nextCenter.x - previousCenter.x,
+            y: viewport.y + nextCenter.y - previousCenter.y,
+            zoom: viewport.zoom,
+          });
+        }}
+        onTouchEndCapture={(event) => {
+          if (event.touches.length < 2) touchCenter.current = null;
+        }}
+        onTouchCancelCapture={() => {
+          touchCenter.current = null;
+        }}
 
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
@@ -91,6 +120,7 @@ export function DiagramCanvas({ children }: PropsWithChildren) {
           panActivationKeyCode="Space"
           selectionOnDrag
           panOnDrag={panButtons}
+          zoomOnPinch={false}
           fitView
           fitViewOptions={fitOptions}
           minZoom={0.2}
@@ -114,6 +144,16 @@ const ZoomReadout = styled.div`
   font-size: 11px;
   pointer-events: none;
 `;
+
+function getTouchCenter(touches: {
+  length: number;
+  [index: number]: { clientX: number; clientY: number };
+}) {
+  return {
+    x: (touches[0].clientX + touches[1].clientX) / 2,
+    y: (touches[0].clientY + touches[1].clientY) / 2,
+  };
+}
 const CanvasSurface = styled.main`
   --xy-background-color: ${({ theme }) => theme.color.canvas};
   --xy-controls-button-background-color: ${({ theme }) => theme.color.surface};
