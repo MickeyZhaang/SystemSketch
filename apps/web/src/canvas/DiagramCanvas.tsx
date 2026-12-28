@@ -122,7 +122,7 @@ export function DiagramCanvas({ children }: PropsWithChildren) {
           panOnDrag={panButtons}
           panOnScroll
           zoomOnScroll={false}
-          zoomOnPinch={false}
+          zoomOnPinch
           fitView
           fitViewOptions={fitOptions}
           minZoom={0.2}
