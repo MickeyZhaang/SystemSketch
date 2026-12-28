@@ -12,6 +12,7 @@ import type {
   Edge,
   EdgeMouseHandler,
   NodeMouseHandler,
+  OnConnectEnd,
 } from '@xyflow/react';
 import type { Item } from '../model/diagram';
 import { canConnect, connectableIds, item } from '../model/diagram';
@@ -21,11 +22,13 @@ import { componentIcons } from '../components/componentIcons';
 import { DiagramNode } from './DiagramNode';
 import { useCanvas } from './useCanvas';
 import { useTouchPan } from './useTouchPan';
+import { sourceForConnectionMenu } from './connectionDrop';
 import styled, { useTheme } from 'styled-components';
 
 const nodeTypes = { element: DiagramNode };
 const panButtons = [1, 2];
 const fitOptions = { padding: 0.2 };
+const proOptions = { hideAttribution: true };
 
 function diagramConnection(connection: Connection | Edge) {
   return {
@@ -49,13 +52,19 @@ export function DiagramCanvas({ children }: PropsWithChildren) {
     selected,
     select,
     beginLabelEdit,
+    beginConnection,
     claimGesture,
     releaseGesture,
   } = interaction;
   const theme = useTheme();
   const canvas = useCanvas(document, editor.updateGeometry, selected, select);
   const validIds = useMemo(() => connectableIds(document), [document]);
-  const { screenToFlowPosition, getViewport, setViewport } = useReactFlow();
+  const {
+    screenToFlowPosition,
+    flowToScreenPosition,
+    getViewport,
+    setViewport,
+  } = useReactFlow();
   const beginTouchPan = useCallback(
     (cancel: () => void) => claimGesture('touch-pan', cancel),
     [claimGesture],
@@ -79,6 +88,35 @@ export function DiagramCanvas({ children }: PropsWithChildren) {
     (connection: Connection | Edge) =>
       canConnect(validIds, diagramConnection(connection)),
     [validIds],
+  );
+  const onConnectEnd = useCallback<OnConnectEnd>(
+    (event, state) => {
+      if (!state.from) return;
+      const contact =
+        'changedTouches' in event ? event.changedTouches.item(0) : event;
+      if (!contact) return;
+      const client = { x: contact.clientX, y: contact.clientY };
+      const origin = flowToScreenPosition(state.from);
+      const source = sourceForConnectionMenu(
+        state,
+        Math.hypot(client.x - origin.x, client.y - origin.y),
+      );
+      if (!source) return;
+      const bounds = container.current?.getBoundingClientRect();
+      if (
+        !bounds ||
+        client.x < bounds.left ||
+        client.x > bounds.right ||
+        client.y < bounds.top ||
+        client.y > bounds.bottom
+      )
+        return;
+      const beneath = window.document.elementFromPoint?.(client.x, client.y);
+      if (beneath?.closest('[data-canvas-toolbar], .react-flow__controls'))
+        return;
+      beginConnection(source, client, screenToFlowPosition(client));
+    },
+    [flowToScreenPosition, container, beginConnection, screenToFlowPosition],
   );
   const onNodeDoubleClick = useCallback<NodeMouseHandler>(
     (_, node) => beginLabelEdit(node.id),
@@ -121,6 +159,7 @@ export function DiagramCanvas({ children }: PropsWithChildren) {
           onEdgesChange={canvas.onEdgesChange}
           onSelectionChange={canvas.onSelectionChange}
           onConnect={onConnect}
+          onConnectEnd={onConnectEnd}
           isValidConnection={isValidConnection}
           onNodeDoubleClick={onNodeDoubleClick}
           onEdgeDoubleClick={onEdgeDoubleClick}
@@ -136,6 +175,7 @@ export function DiagramCanvas({ children }: PropsWithChildren) {
           fitViewOptions={fitOptions}
           minZoom={0.2}
           maxZoom={2.5}
+          proOptions={proOptions}
         >
           <Background color={theme.color.grid} gap={22} size={1} />
           <Controls showInteractive={false} />

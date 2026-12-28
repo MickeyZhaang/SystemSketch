@@ -2,6 +2,7 @@ import { useEditor } from '../editor/EditorProvider';
 import { LabelEditor } from '../components/LabelEditor';
 import { SelectionToolbar } from '../components/SelectionToolbar';
 import { BoundaryTool } from './BoundaryTool';
+import { ConnectionMenu } from './ConnectionMenu';
 import { useCanvasInteraction } from './CanvasInteractionProvider';
 
 export function CanvasTools() {
@@ -26,6 +27,7 @@ export function CanvasTools() {
           }}
         />
       )}
+      {mode.type === 'connect' && <ConnectionMenu />}
       {chosen && (
         <SelectionToolbar
           item={node}

@@ -11,10 +11,15 @@ import { useReactFlow } from '@xyflow/react';
 import { useEditor } from '../editor/EditorProvider';
 import { useEditorShortcuts } from '../editor/useEditorShortcuts';
 import { item } from '../model/diagram';
-import type { Item } from '../model/diagram';
+import type { Item, Kind } from '../model/diagram';
+
+type Point = { x: number; y: number };
 
 type Mode =
-  { type: 'idle' } | { type: 'boundary' } | { type: 'label'; id: string };
+  | { type: 'idle' }
+  | { type: 'boundary' }
+  | { type: 'label'; id: string }
+  | { type: 'connect'; source: string; client: Point; world: Point };
 type GestureOwner = 'boundary' | 'touch-pan';
 
 function useInteractionValue() {
@@ -65,12 +70,27 @@ function useInteractionValue() {
     (id: string) => setMode({ type: 'label', id }),
     [],
   );
+  const beginConnection = useCallback(
+    (source: string, client: Point, world: Point) => {
+      close();
+      setMode({ type: 'connect', source, client, world });
+    },
+    [close],
+  );
+  const chooseConnection = useCallback(
+    (type: Kind) => {
+      if (mode.type !== 'connect') return;
+      editor.addConnected(mode.source, type, mode.world);
+      close();
+    },
+    [editor.addConnected, mode, close],
+  );
   const cancel = useCallback(() => {
     close();
     setSelected([]);
   }, [close]);
   const deleteSelection = useCallback(() => {
-    if (mode.type === 'label') return;
+    if (mode.type === 'label' || mode.type === 'connect') return;
     editor.deleteElements(selected);
     cancel();
   }, [editor.deleteElements, selected, cancel, mode.type]);
@@ -100,6 +120,8 @@ function useInteractionValue() {
       mode,
       close,
       beginLabelEdit,
+      beginConnection,
+      chooseConnection,
       cancel,
       deleteSelection,
       addFromPalette,
@@ -112,6 +134,8 @@ function useInteractionValue() {
       mode,
       close,
       beginLabelEdit,
+      beginConnection,
+      chooseConnection,
       cancel,
       deleteSelection,
       addFromPalette,

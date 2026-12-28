@@ -1,9 +1,10 @@
 import { createContext, useContext, useMemo } from 'react';
 import type { PropsWithChildren } from 'react';
-import type { Item, Link } from '../model/diagram';
+import type { Item, Kind, Link } from '../model/diagram';
 import {
   canConnect,
   connectableIds,
+  item,
   regroup,
   remove,
   uid,
@@ -21,6 +22,30 @@ function useEditorValue() {
         commit((previous) =>
           regroup({ ...previous, nodes: [...previous.nodes, node] }),
         ),
+      addConnected: (source: string, type: Kind, position: Item['position']) =>
+        commit((previous) => {
+          if (!connectableIds(previous).has(source)) return previous;
+          const node = item(type, position.x, position.y);
+          node.position = {
+            x: position.x - node.size.width / 2,
+            y: position.y - node.size.height / 2,
+          };
+          return regroup({
+            ...previous,
+            nodes: [...previous.nodes, node],
+            edges: [
+              ...previous.edges,
+              {
+                id: uid(),
+                source,
+                target: node.id,
+                sourceHandle: 'out',
+                targetHandle: 'in',
+                label: '',
+              },
+            ],
+          });
+        }),
       connect: (connection: Omit<Link, 'id' | 'label'>) =>
         commit((previous) =>
           canConnect(connectableIds(previous), connection)

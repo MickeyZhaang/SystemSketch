@@ -1,5 +1,11 @@
 import { StrictMode } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import App from './App';
 
@@ -65,4 +71,13 @@ it('keeps typing and cancelled drafts out of document commands', () => {
   fireEvent.keyDown(screen.getByLabelText('Label'), { key: 'Escape' });
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(localStorage.getItem('systemsketch')).toBe(saved);
+});
+
+it('keeps insertion controls on the canvas without the React Flow badge', () => {
+  const view = render(<App />);
+  const toolbar = screen.getByRole('banner', { name: 'Canvas toolbar' });
+  expect(within(toolbar).getByRole('button', { name: 'Client' })).toBeDefined();
+  expect(toolbar.closest('main')).toBe(view.container.querySelector('main'));
+  expect(view.container.querySelector('aside')).toBeNull();
+  expect(view.container.querySelector('.react-flow__attribution')).toBeNull();
 });

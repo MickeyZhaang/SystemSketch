@@ -56,3 +56,33 @@ it('does not save a connection to a missing or boundary node', () => {
   expect(result.current.document.edges).toEqual([]);
   expect(localStorage.getItem('systemsketch')).toBe(saved);
 });
+
+it('creates a connected component in one document update', () => {
+  const { result } = renderHook(useEditor, { wrapper: EditorProvider });
+  const source = item('client', 0, 0);
+  act(() => result.current.add(source));
+  act(() =>
+    result.current.addConnected(source.id, 'server', { x: 400, y: 200 }),
+  );
+  const { nodes, edges } = result.current.document;
+  expect(nodes).toHaveLength(2);
+  expect(edges).toHaveLength(1);
+  expect(nodes[1]).toMatchObject({
+    type: 'server',
+    position: { x: 310, y: 150 },
+  });
+  expect(edges[0]).toMatchObject({
+    source: source.id,
+    target: nodes[1].id,
+    sourceHandle: 'out',
+    targetHandle: 'in',
+  });
+  expect(JSON.parse(localStorage.getItem('systemsketch')!)).toEqual(
+    result.current.document,
+  );
+
+  act(() =>
+    result.current.addConnected('missing', 'database', { x: 700, y: 200 }),
+  );
+  expect(result.current.document.nodes).toHaveLength(2);
+});
