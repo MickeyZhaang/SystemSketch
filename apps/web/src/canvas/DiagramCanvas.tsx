@@ -97,6 +97,11 @@ export function DiagramCanvas({ children }: PropsWithChildren) {
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
           event.preventDefault();
+          if (
+            event.target instanceof Element &&
+            event.target.closest('[data-canvas-toolbar]')
+          )
+            return;
           const type = event.dataTransfer.getData(
             'application/systemsketch',
           ) as Item['type'];
@@ -168,6 +173,8 @@ const CanvasSurface = styled.main`
   }
 
   position: relative;
+  width: 100%;
+  height: 100%;
   min-width: 0;
   min-height: 0;
   touch-action: none;

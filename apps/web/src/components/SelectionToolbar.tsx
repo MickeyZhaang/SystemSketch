@@ -33,7 +33,7 @@ export function SelectionToolbar({
 
 const SelectionBar = styled.div`
   position: absolute;
-  top: 20px;
+  top: 84px;
   left: 50%;
   transform: translateX(-50%);
   background: ${({ theme }) => theme.color.surface};

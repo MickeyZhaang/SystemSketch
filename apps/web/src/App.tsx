@@ -5,7 +5,6 @@ import { Toolbar } from './components/Toolbar';
 import { EditorProvider, useEditor } from './editor/EditorProvider';
 import { CanvasInteractionProvider } from './canvas/CanvasInteractionProvider';
 import { CanvasTools } from './canvas/CanvasTools';
-import { ComponentPalette } from './components/ComponentPalette';
 import styled from 'styled-components';
 import { AppThemeProvider } from './themes';
 
@@ -23,15 +22,14 @@ function Editor() {
   const diagram = useEditor();
   return (
     <Page>
-      <Toolbar
-        name={diagram.document.name}
-        onRename={diagram.rename}
-        onNew={diagram.create}
-      />
       <ReactFlowProvider>
         <CanvasInteractionProvider key={diagram.document.id}>
-          <ComponentPalette />
           <DiagramCanvas>
+            <Toolbar
+              name={diagram.document.name}
+              onRename={diagram.rename}
+              onNew={diagram.create}
+            />
             <CanvasTools />
           </DiagramCanvas>
         </CanvasInteractionProvider>
@@ -50,14 +48,11 @@ function Editor() {
 
 const Page = styled.div`
   height: 100dvh;
-  display: grid;
-  grid-template-columns: 190px 1fr;
-  grid-template-rows: 64px 1fr;
 `;
 const StorageNotice = styled.div`
   position: fixed;
   bottom: 24px;
-  left: 210px;
+  left: 16px;
   background: ${({ theme }) => theme.color.notice};
   border: 1px solid ${({ theme }) => theme.color.border};
   border-radius: ${({ theme }) => theme.radius.panel};
