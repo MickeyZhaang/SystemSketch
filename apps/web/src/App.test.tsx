@@ -100,6 +100,9 @@ it('shows the compact toolbar on the canvas without document controls', () => {
   const centerControl = screen.getByLabelText('Center control');
   expect(zoomControls.classList.contains('horizontal')).toBe(true);
   expect(zoomControls.classList.contains('left')).toBe(true);
+  expect(within(zoomControls).getByLabelText('Zoom level').textContent).toBe(
+    '100%',
+  );
   expect(centerControl.classList.contains('right')).toBe(true);
   expect(toolbar.closest('main')).toBe(view.container.querySelector('main'));
   expect(view.container.querySelector('aside')).toBeNull();

@@ -112,7 +112,8 @@ const ToolbarRow = styled.header`
   position: absolute;
   z-index: 10;
   top: 16px;
-  left: 16px;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.space.xs};
