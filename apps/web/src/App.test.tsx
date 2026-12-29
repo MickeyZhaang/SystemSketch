@@ -25,13 +25,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('coordinates selection, editing, cancellation and new document state', () => {
+it('coordinates insertion, selection, editing and cancellation', () => {
   const view = render(
     <StrictMode>
       <App />
     </StrictMode>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Client' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Insert' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Client' }));
   const node = view.container.querySelector('.react-flow__node')!;
   fireEvent.click(node);
   fireEvent.doubleClick(node);
@@ -43,19 +44,18 @@ it('coordinates selection, editing, cancellation and new document state', () => 
   expect(JSON.parse(localStorage.getItem('systemsketch')!).nodes[0].label).toBe(
     'Browser',
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Boundary' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Insert' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Boundary' }));
   expect(screen.getByText('Drag to draw · Esc to cancel')).toBeDefined();
   fireEvent.keyDown(window, { key: 'Escape' });
   expect(screen.queryByText('Drag to draw · Esc to cancel')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Boundary' }));
-  fireEvent.click(screen.getByRole('button', { name: 'New' }));
-  expect(screen.queryByText('Drag to draw · Esc to cancel')).toBeNull();
-  expect(view.container.querySelectorAll('.react-flow__node')).toHaveLength(0);
+  expect(view.container.querySelectorAll('.react-flow__node')).toHaveLength(1);
 });
 
 it('keeps typing and cancelled drafts out of document commands', () => {
   const view = render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: 'Server' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Insert' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Server' }));
   fireEvent.doubleClick(view.container.querySelector('.react-flow__node')!);
   const saved = localStorage.getItem('systemsketch');
   fireEvent.change(screen.getByLabelText('Label'), {
@@ -73,10 +73,29 @@ it('keeps typing and cancelled drafts out of document commands', () => {
   expect(localStorage.getItem('systemsketch')).toBe(saved);
 });
 
-it('keeps insertion controls on the canvas without the React Flow badge', () => {
+it('shows the compact toolbar on the canvas without document controls', () => {
   const view = render(<App />);
   const toolbar = screen.getByRole('banner', { name: 'Canvas toolbar' });
-  expect(within(toolbar).getByRole('button', { name: 'Client' })).toBeDefined();
+  expect(within(toolbar).getByRole('button', { name: 'Insert' })).toBeDefined();
+  expect(
+    within(toolbar)
+      .getByRole('button', { name: 'Pointer mode' })
+      .getAttribute('aria-pressed'),
+  ).toBe('true');
+  expect(screen.queryByRole('menu', { name: 'Insert component' })).toBeNull();
+  fireEvent.click(within(toolbar).getByRole('button', { name: 'Insert' }));
+  expect(screen.getByRole('menuitem', { name: 'Client' })).toBeDefined();
+  const saved = localStorage.getItem('systemsketch');
+  fireEvent.click(within(toolbar).getByRole('button', { name: 'Hand mode' }));
+  expect(screen.queryByRole('menu', { name: 'Insert component' })).toBeNull();
+  expect(
+    within(toolbar)
+      .getByRole('button', { name: 'Hand mode' })
+      .getAttribute('aria-pressed'),
+  ).toBe('true');
+  expect(localStorage.getItem('systemsketch')).toBe(saved);
+  expect(screen.queryByLabelText('Diagram name')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'New' })).toBeNull();
   expect(toolbar.closest('main')).toBe(view.container.querySelector('main'));
   expect(view.container.querySelector('aside')).toBeNull();
   expect(view.container.querySelector('.react-flow__attribution')).toBeNull();

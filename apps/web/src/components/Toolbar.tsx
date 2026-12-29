@@ -1,62 +1,109 @@
-import { Button, Input } from './Controls';
-import { Plus } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Hand, MousePointer2, Pencil, Plus } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
-import { useCanvasInteraction } from '../canvas/CanvasInteractionProvider';
-import { componentIcons } from './componentIcons';
 import type { Item } from '../model/diagram';
+import type { CanvasTool } from '../canvas/CanvasInteractionProvider';
+import { useCanvasInteraction } from '../canvas/CanvasInteractionProvider';
+import { Button } from './Controls';
+import { componentIcons } from './componentIcons';
 
-interface Props {
-  name: string;
-  onRename: (name: string) => void;
-  onNew: () => void;
-}
-export function Toolbar({ name, onRename, onNew }: Props) {
-  const { addFromPalette } = useCanvasInteraction();
-  const [draft, setDraft] = useState(name);
-  useEffect(() => setDraft(name), [name]);
+const tools = [
+  { id: 'hand', label: 'Hand', Icon: Hand },
+  { id: 'select', label: 'Pointer', Icon: MousePointer2 },
+  { id: 'draw', label: 'Pencil', Icon: Pencil },
+] satisfies { id: CanvasTool; label: string; Icon: typeof Hand }[];
+
+export function Toolbar() {
+  const { addFromPalette, activeTool, setActiveTool } = useCanvasInteraction();
+  const [open, setOpen] = useState(false);
+  const toolbar = useRef<HTMLElement>(null);
+  const insertButton = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    menu.current?.querySelector('button')?.focus();
+    const dismiss = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !toolbar.current?.contains(event.target)
+      )
+        setOpen(false);
+    };
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, [open]);
+
   return (
-    <ToolbarRow aria-label="Canvas toolbar" data-canvas-toolbar>
-      <Input
-        aria-label="Diagram name"
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={() => onRename(draft)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') event.currentTarget.blur();
-          if (event.key === 'Escape') {
-            setDraft(name);
-            event.preventDefault();
-          }
-        }}
-      />
-      <Divider />
-      <Insertions aria-label="Insert components">
-        {(Object.keys(componentIcons) as Item['type'][]).map((type) => {
-          const Icon = componentIcons[type];
-          const label = type[0].toUpperCase() + type.slice(1);
-          return (
-            <Button
-              key={type}
-              title={type === 'boundary' ? 'Draw boundary' : 'Add ' + label}
-              draggable
-              onDragStart={(event) =>
-                event.dataTransfer.setData('application/systemsketch', type)
-              }
-              onClick={() => addFromPalette(type)}
-            >
-              <Icon size={18} />
-              {label}
-            </Button>
-          );
-        })}
-      </Insertions>
-      <Actions>
-        <Button onClick={onNew}>
-          <Plus size={17} />
-          New
-        </Button>
-      </Actions>
+    <ToolbarRow
+      ref={toolbar}
+      aria-label="Canvas toolbar"
+      data-canvas-toolbar
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !open) return;
+        event.stopPropagation();
+        setOpen(false);
+        insertButton.current?.focus();
+      }}
+    >
+      <IconButton
+        ref={insertButton}
+        aria-label="Insert"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-controls={open ? 'insert-menu' : undefined}
+        title="Insert"
+        onClick={() => setOpen((previous) => !previous)}
+      >
+        <Plus size={19} />
+      </IconButton>
+      <Divider aria-hidden="true" />
+      {tools.map(({ id, label, Icon }) => (
+        <IconButton
+          key={id}
+          $active={activeTool === id}
+          aria-label={`${label} mode`}
+          aria-pressed={activeTool === id}
+          title={`${label} mode`}
+          onClick={() => {
+            setOpen(false);
+            setActiveTool(id);
+          }}
+        >
+          <Icon size={18} />
+        </IconButton>
+      ))}
+      {open && (
+        <InsertMenu
+          ref={menu}
+          id="insert-menu"
+          role="menu"
+          aria-label="Insert component"
+        >
+          {(Object.keys(componentIcons) as Item['type'][]).map((type) => {
+            const Icon = componentIcons[type];
+            const label = type[0].toUpperCase() + type.slice(1);
+            return (
+              <Button
+                key={type}
+                role="menuitem"
+                draggable
+                onDragStart={(event) =>
+                  event.dataTransfer.setData('application/systemsketch', type)
+                }
+                onDragEnd={() => setOpen(false)}
+                onClick={() => {
+                  setOpen(false);
+                  addFromPalette(type);
+                }}
+              >
+                <Icon size={17} />
+                {label}
+              </Button>
+            );
+          })}
+        </InsertMenu>
+      )}
     </ToolbarRow>
   );
 }
@@ -66,50 +113,49 @@ const ToolbarRow = styled.header`
   z-index: 10;
   top: 16px;
   left: 16px;
-  right: 16px;
   display: flex;
   align-items: center;
-  gap: ${({ theme }) => theme.space.md};
-  padding: ${({ theme }) => theme.space.sm};
+  gap: ${({ theme }) => theme.space.xs};
+  padding: ${({ theme }) => theme.space.xs};
   border: 1px solid ${({ theme }) => theme.color.border};
   border-radius: ${({ theme }) => theme.radius.panel};
   background: ${({ theme }) => theme.color.surface};
   box-shadow: 0 5px 16px ${({ theme }) => theme.color.shadow};
-
-  & > input {
-    border-color: transparent;
-    width: 180px;
-    flex-shrink: 0;
-    font-size: ${({ theme }) => theme.font.small};
-  }
-
-  @media (max-width: 700px) {
-    gap: ${({ theme }) => theme.space.sm};
-    left: 8px;
-    right: 8px;
-    & > input {
-      width: 110px;
-    }
-  }
 `;
-const Insertions = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.space.xs};
-  min-width: 0;
-  overflow-x: auto;
-  & > button {
-    flex-shrink: 0;
-  }
+
+const IconButton = styled(Button)<{ $active?: boolean }>`
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-color: ${({ $active, theme }) =>
+    $active ? theme.color.accent : 'transparent'};
+  background: ${({ $active, theme }) =>
+    $active ? theme.color.accent + '38' : 'transparent'};
 `;
+
 const Divider = styled.div`
   width: 1px;
-  height: 28px;
-  flex-shrink: 0;
+  height: 24px;
+  margin: 0 ${({ theme }) => theme.space.xs};
   background: ${({ theme }) => theme.color.border};
 `;
-const Actions = styled.div`
-  margin-left: auto;
+
+const InsertMenu = styled.div`
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 190px;
+  padding: ${({ theme }) => theme.space.sm};
   display: flex;
-  gap: ${({ theme }) => theme.space.sm};
-  flex-shrink: 0;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.space.xs};
+  border: 1px solid ${({ theme }) => theme.color.border};
+  border-radius: ${({ theme }) => theme.radius.panel};
+  background: ${({ theme }) => theme.color.surface};
+  box-shadow: 0 8px 24px ${({ theme }) => theme.color.shadow};
+
+  & > button {
+    justify-content: flex-start;
+    border-color: transparent;
+  }
 `;

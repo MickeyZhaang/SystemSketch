@@ -25,11 +25,7 @@ function Editor() {
       <ReactFlowProvider>
         <CanvasInteractionProvider key={diagram.document.id}>
           <DiagramCanvas>
-            <Toolbar
-              name={diagram.document.name}
-              onRename={diagram.rename}
-              onNew={diagram.create}
-            />
+            <Toolbar />
             <CanvasTools />
           </DiagramCanvas>
         </CanvasInteractionProvider>
