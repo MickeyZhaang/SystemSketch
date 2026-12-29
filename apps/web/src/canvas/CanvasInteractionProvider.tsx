@@ -21,6 +21,7 @@ type Mode =
   | { type: 'label'; id: string }
   | { type: 'connect'; arrowId: string; client: Point };
 type GestureOwner = 'boundary' | 'touch-pan';
+export type CanvasTool = 'hand' | 'select' | 'draw';
 
 function useInteractionValue() {
   const editor = useEditor();
@@ -32,6 +33,7 @@ function useInteractionValue() {
   } | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [mode, setMode] = useState<Mode>({ type: 'idle' });
+  const [activeTool, setActiveTool] = useState<CanvasTool>('select');
   const releaseGesture = useCallback((owner: GestureOwner) => {
     if (gesture.current?.owner === owner) gesture.current = null;
   }, []);
@@ -117,6 +119,8 @@ function useInteractionValue() {
       container,
       selected,
       select,
+      activeTool,
+      setActiveTool,
       mode,
       close,
       beginLabelEdit,
@@ -131,6 +135,7 @@ function useInteractionValue() {
     [
       selected,
       select,
+      activeTool,
       mode,
       close,
       beginLabelEdit,

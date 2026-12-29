@@ -76,3 +76,19 @@ it('keeps an unfinished arrow after dismissing the chooser', () => {
   expect(result.current.editor.document.nodes).toHaveLength(2);
   expect(result.current.editor.document.edges).toHaveLength(1);
 });
+
+it('tracks the selected canvas tool outside the saved diagram', () => {
+  localStorage.clear();
+  const { result } = renderHook(
+    () => ({ interaction: useCanvasInteraction(), editor: useEditor() }),
+    { wrapper },
+  );
+  const saved = localStorage.getItem('systemsketch');
+  expect(result.current.interaction.activeTool).toBe('select');
+  act(() => result.current.interaction.setActiveTool('hand'));
+  expect(result.current.interaction.activeTool).toBe('hand');
+  act(() => result.current.interaction.setActiveTool('draw'));
+  expect(result.current.interaction.activeTool).toBe('draw');
+  expect(result.current.interaction.mode.type).toBe('idle');
+  expect(localStorage.getItem('systemsketch')).toBe(saved);
+});
