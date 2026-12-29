@@ -87,6 +87,8 @@ it('tracks the selected canvas tool outside the saved diagram', () => {
   expect(result.current.interaction.activeTool).toBe('select');
   act(() => result.current.interaction.setActiveTool('hand'));
   expect(result.current.interaction.activeTool).toBe('hand');
+  act(() => result.current.interaction.addFromPalette('boundary'));
+  expect(result.current.interaction.mode.type).toBe('boundary');
   act(() => result.current.interaction.setActiveTool('draw'));
   expect(result.current.interaction.activeTool).toBe('draw');
   expect(result.current.interaction.mode.type).toBe('idle');

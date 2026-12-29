@@ -33,7 +33,7 @@ function useInteractionValue() {
   } | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [mode, setMode] = useState<Mode>({ type: 'idle' });
-  const [activeTool, setActiveTool] = useState<CanvasTool>('select');
+  const [activeTool, setTool] = useState<CanvasTool>('select');
   const releaseGesture = useCallback((owner: GestureOwner) => {
     if (gesture.current?.owner === owner) gesture.current = null;
   }, []);
@@ -68,6 +68,13 @@ function useInteractionValue() {
     cancelGesture();
     setMode({ type: 'idle' });
   }, [cancelGesture]);
+  const setActiveTool = useCallback(
+    (tool: CanvasTool) => {
+      close();
+      setTool(tool);
+    },
+    [close],
+  );
   const beginLabelEdit = useCallback(
     (id: string) => setMode({ type: 'label', id }),
     [],
@@ -136,6 +143,7 @@ function useInteractionValue() {
       selected,
       select,
       activeTool,
+      setActiveTool,
       mode,
       close,
       beginLabelEdit,
