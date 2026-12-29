@@ -96,6 +96,11 @@ it('shows the compact toolbar on the canvas without document controls', () => {
   expect(localStorage.getItem('systemsketch')).toBe(saved);
   expect(screen.queryByLabelText('Diagram name')).toBeNull();
   expect(screen.queryByRole('button', { name: 'New' })).toBeNull();
+  const zoomControls = screen.getByLabelText('Zoom controls');
+  const centerControl = screen.getByLabelText('Center control');
+  expect(zoomControls.classList.contains('horizontal')).toBe(true);
+  expect(zoomControls.classList.contains('left')).toBe(true);
+  expect(centerControl.classList.contains('right')).toBe(true);
   expect(toolbar.closest('main')).toBe(view.container.querySelector('main'));
   expect(view.container.querySelector('aside')).toBeNull();
   expect(view.container.querySelector('.react-flow__attribution')).toBeNull();

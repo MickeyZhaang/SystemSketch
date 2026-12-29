@@ -1,12 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import type { PropsWithChildren } from 'react';
-import {
-  Background,
-  Controls,
-  ReactFlow,
-  useReactFlow,
-  useViewport,
-} from '@xyflow/react';
+import { Background, Controls, ReactFlow, useReactFlow } from '@xyflow/react';
 import type {
   Connection,
   Edge,
@@ -41,10 +35,6 @@ function diagramConnection(connection: Connection | Edge) {
   };
 }
 
-function ZoomLevel() {
-  const { zoom } = useViewport();
-  return <ZoomReadout>{Math.round(zoom * 100)}%</ZoomReadout>;
-}
 export function DiagramCanvas({ children }: PropsWithChildren) {
   const editor = useEditor();
   const { document, add } = editor;
@@ -213,23 +203,26 @@ export function DiagramCanvas({ children }: PropsWithChildren) {
           proOptions={proOptions}
         >
           <Background color={theme.color.grid} gap={22} size={1} />
-          <Controls showInteractive={false} />
+          <Controls
+            aria-label="Zoom controls"
+            orientation="horizontal"
+            showFitView={false}
+            showInteractive={false}
+            position="bottom-left"
+          />
+          <Controls
+            aria-label="Center control"
+            showZoom={false}
+            showInteractive={false}
+            fitViewOptions={fitOptions}
+            position="bottom-right"
+          />
         </ReactFlow>
-        <ZoomLevel />
         {children}
       </CanvasSurface>
     </>
   );
 }
-
-const ZoomReadout = styled.div`
-  position: absolute;
-  bottom: 20px;
-  left: 64px;
-  color: ${({ theme }) => theme.color.textMuted};
-  font-size: 11px;
-  pointer-events: none;
-`;
 
 const CanvasSurface = styled.main`
   --xy-background-color: ${({ theme }) => theme.color.canvas};

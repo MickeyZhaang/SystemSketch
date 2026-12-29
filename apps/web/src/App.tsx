@@ -47,7 +47,7 @@ const Page = styled.div`
 `;
 const StorageNotice = styled.div`
   position: fixed;
-  bottom: 24px;
+  bottom: 64px;
   left: 16px;
   background: ${({ theme }) => theme.color.notice};
   border: 1px solid ${({ theme }) => theme.color.border};
