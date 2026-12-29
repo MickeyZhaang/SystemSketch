@@ -246,20 +246,25 @@ const ZoomReadout = styled.span`
   height: 26px;
   min-width: 48px;
   padding: 0 ${({ theme }) => theme.space.sm};
-  background: ${({ theme }) => theme.color.surface};
+  margin-left: ${({ theme }) => theme.space.xs};
   color: ${({ theme }) => theme.color.textMuted};
   font-size: 11px;
 `;
 
 const CanvasSurface = styled.main`
   --xy-background-color: ${({ theme }) => theme.color.canvas};
-  --xy-controls-button-background-color: ${({ theme }) => theme.color.surface};
-  --xy-controls-button-background-color-hover: ${({ theme }) => theme.color.hover};
+  --xy-controls-box-shadow: none;
+  --xy-controls-button-background-color: transparent;
+  --xy-controls-button-background-color-hover: transparent;
   --xy-controls-button-color: ${({ theme }) => theme.color.text};
-  --xy-controls-button-border-color: ${({ theme }) => theme.color.border};
+  --xy-controls-button-border-color: transparent;
   --xy-resize-background-color-default: ${({ theme }) => theme.color.accent};
   --xy-selection-background-color: ${({ theme }) => theme.color.accent}18;
   --xy-selection-border: 1px solid ${({ theme }) => theme.color.accent};
+  .react-flow__controls.horizontal {
+    gap: ${({ theme }) => theme.space.xs};
+  }
+
   .react-flow__handle {
     background: ${({ theme }) => theme.color.accent};
     border: 2px solid ${({ theme }) => theme.color.raised};

@@ -117,7 +117,7 @@ const ToolbarRow = styled.header`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.space.xs};
-  padding: ${({ theme }) => theme.space.xs};
+  padding: 2px ${({ theme }) => theme.space.xs};
   border: 1px solid ${({ theme }) => theme.color.border};
   border-radius: ${({ theme }) => theme.radius.panel};
   background: ${({ theme }) => theme.color.surface};
@@ -125,8 +125,8 @@ const ToolbarRow = styled.header`
 `;
 
 const IconButton = styled(Button)<{ $active?: boolean }>`
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border-color: ${({ $active, theme }) =>
     $active ? theme.color.accent : 'transparent'};
@@ -136,7 +136,7 @@ const IconButton = styled(Button)<{ $active?: boolean }>`
 
 const Divider = styled.div`
   width: 1px;
-  height: 24px;
+  height: 20px;
   margin: 0 ${({ theme }) => theme.space.xs};
   background: ${({ theme }) => theme.color.border};
 `;
